@@ -1,28 +1,30 @@
 import { fetchPrice } from '../api.ts';
 import { useState, useRef } from 'react';
 
-function AfterDebounce() {
+function After2Abort() {
 
   const [guests, setGuests] = useState<number>(0);
   const [price, setPrice] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+
   const timerRef = useRef<number | null>(null);
+  const controllerRef = useRef<AbortController | null>(null);
 
   const [pricedGuests, setPricedGuests] = useState<number>(0);
 
   const handleClick = () => {
 
     const newGuests = guests + 1;
-    
+    const controller = new AbortController();
+
     setGuests(newGuests); 
 
     /**
-     * debounce로 개선
+     * AbortController 개선
      * 
-     * 최대 500ms 동안 클릭이 없을 시 요청하도록 변경
+     * 요청이 여러 개 진행 중일 때, 무슨 요청이든 끝나기만 하면 isLoading이 false로 변경되는 문제점이 있음
+     * finally에서 마지막 요청의 aborted 여부를 확인 해 isLoading을 제어하도록 개선
      * 
-     * 문제점
-     * 이전 요청이 아직 살아있음
      */
 
     setIsLoading(true);
@@ -30,14 +32,25 @@ function AfterDebounce() {
     if (timerRef.current !== null) {
       clearTimeout(timerRef.current);
     }
-    
+
+    if(controllerRef.current !== null){
+      controllerRef.current.abort();
+    } 
+
+    controllerRef.current = controller;
+
     const delayId = setTimeout(() => {
-      fetchPrice(newGuests).then((p) => { 
+      fetchPrice(newGuests, controller.signal).then((p) => { 
         setPrice(p);  
         setPricedGuests(newGuests);
       })
+      .catch((err) => {
+        if(err.name !== 'AbortError'){
+          console.error('요청 실패 함 : ', err);
+        }
+      })
       .finally(() => {
-        setIsLoading(false);
+        if (!controller.signal.aborted) setIsLoading(false);
       })
     }, 500);
 
@@ -58,4 +71,4 @@ function AfterDebounce() {
     
 }
 
-export default AfterDebounce
+export default After2Abort

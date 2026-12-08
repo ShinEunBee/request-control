@@ -1,4 +1,4 @@
-export function fetchPrice(guests: number): Promise<number> {
+export function fetchPrice(guests: number, signal?: AbortSignal): Promise<number> {
 
   const startedAt: number = performance.now();
 
@@ -6,10 +6,22 @@ export function fetchPrice(guests: number): Promise<number> {
 
   console.log("[요청] " + guests + "명 / " + delay + "ms 예정");
 
-  const pricePromise = new Promise<number>((resolve) => {
-    setTimeout(() => {
+  const pricePromise = new Promise<number>((resolve, reject) => {
+  
+    const timerId = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
       resolve(guests * 50000);
     }, delay);
+
+    const onAbort = () => {
+      clearTimeout(timerId);
+      console.log("[취소] " + guests + "명");
+      
+      reject(new DOMException('요청 취소 됨', 'AbortError'))
+    };
+
+    signal?.addEventListener('abort', onAbort);
+
   });
 
   return pricePromise.then((price) => {
